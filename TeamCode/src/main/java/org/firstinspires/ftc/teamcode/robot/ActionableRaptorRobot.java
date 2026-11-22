@@ -35,25 +35,10 @@ public class ActionableRaptorRobot extends RaptorRobot {
 		super(blueTeam);
 	}
 
-	public Action runIntakeInit() {
-		return new LockedUsageAction(
-				new SequentialAction(
-						new InstantAction(() -> intakeInit.open()),
-						new SleepAction(0.5),
-						new InstantAction(() -> intakeInit.close())
-				),
-				intakeInit
-		);
-	}
 
 	public Action setIntakePower(double power) {
 		return new LockedUsageAction(
-				new InstantAction(() -> {
-					intake.setPower(power);
-					if (intake2 != null) {
-						intake2.setPower(power);
-					}
-				}),
+				new InstantAction(() -> intake.setPower(power)),
 				intake
 		);
 	}
@@ -74,22 +59,24 @@ public class ActionableRaptorRobot extends RaptorRobot {
 
 	public Action startShootersAsync(double velo) {
 		return new LockedUsageAction(
-				new InstantAction(() -> {
-					shooterRight.setVelocity(velo);
-					shooterLeft.setVelocity(velo);
-				}),
-				shooterRight, shooterLeft
+				new InstantAction(() -> shooter.setVelocity(velo)),
+				shooter
 		);
 	}
 
 	public Action disableShootersAsync() {
 		return new LockedUsageAction(
-				new InstantAction(() -> {
-					shooterRight.setPower(0);
-					shooterLeft.setPower(0);
-				}),
-				shooterRight, shooterLeft
+				new InstantAction(() -> shooter.setPower(0)),
+				shooter
 		);
+	}
+
+	public Action startShooterAsync(double velo) {
+		return startShootersAsync(velo);
+	}
+
+	public Action disableShooterAsync() {
+		return disableShootersAsync();
 	}
 
 	public Action shootThree(double velo) {
@@ -119,21 +106,18 @@ public class ActionableRaptorRobot extends RaptorRobot {
 	Action shootBase(double velo, double dt) {
 		return new LockedUsageAction(
 				new SequentialAction(
-						new MotorSetVelocityAction(shooterRight, velo, 40),
-						new MotorSetVelocityAction(shooterLeft, velo, 40),
+						new MotorSetVelocityAction(shooter, velo, 40),
 						new InstantAction(() -> {
 							intake.setPower(1);
-							if (intake2 != null) intake2.setPower(1);
 							transfer.setPower(1);
 						}),
 						new SleepAction(dt),
 						new InstantAction(() -> {
 							intake.setPower(0);
-							if (intake2 != null) intake2.setPower(0);
 							transfer.setPower(0);
 						})
 				),
-				intake, transfer, shooterLeft, shooterRight
+				intake, transfer, shooter
 		);
 	}
 

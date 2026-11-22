@@ -11,10 +11,8 @@ DRIVER A
 	B - Globally cancel all macros
 
 DRIVER B
-	RIGHT TRIGGER - Run intake group forwards
-	LEFT TRIGGER - Run intake group in reverse
-	RIGHT BUMPER - Run intake2 forwards
-	LEFT BUMPER - Run intake2 in reverse
+	RIGHT TRIGGER - Run intake forwards
+	LEFT TRIGGER - Run intake in reverse
 	LEFT STICK (Y) - Run transfer forwards (+) and backwards (-)
 	RIGHT STICK (Y) - Run transfer forwards (+) and backwards (-)
 
@@ -25,7 +23,6 @@ DRIVER B
 
 	A - Enable/disable shooter
 	B - Globally cancel all macros
-	Y - Run intake init
  */
 
 package org.firstinspires.ftc.teamcode.teleop.normal.runners;
@@ -114,7 +111,6 @@ public class RaptorMainRunner extends ITeleOpRunner {
 		keybinder.bind("a").of(gamepad2).to(this::toggleShooterEnabled);
 		keybinder.bind("b").of(gamepad2).to(cancelMacros);
 		keybinder.bind("x").of(gamepad2).to(() -> actions.scheduleAll(bot.shootThree(shooterMaxVelo)));
-		keybinder.bind("y").of(gamepad2).to(() -> actions.scheduleAll(bot.runIntakeInit()));
 
 		keybinder.bind("dpad_left").of(gamepad2).to(() -> shooterMaxVelo = Math.max(0, shooterMaxVelo - 30));
 		keybinder.bind("dpad_right").of(gamepad2).to(() -> shooterMaxVelo += 30);
@@ -130,7 +126,6 @@ public class RaptorMainRunner extends ITeleOpRunner {
 			/* END DRIVE CONTROL */
 
 			bot.driverControl.setIntakePower(gamepad2.inner.right_trigger - gamepad2.inner.left_trigger);
-			bot.driverControl.setIntake2Power((gamepad2.inner.right_bumper ? 1.0 : 0.0) - (gamepad2.inner.left_bumper ? 1.0 : 0.0));
 			bot.driverControl.setTransferVelocity((gamepad2.inner.right_stick_y + gamepad2.inner.left_stick_y) * bot.TRANSFER_MAX_VELOCITY);
 
 			runShooter();
@@ -155,10 +150,9 @@ public class RaptorMainRunner extends ITeleOpRunner {
 			}
 
 			telemetry.addData(
-					"intake group",
-					"power (%.2f) intake2 (%.2f)",
-					bot.intake.getPower(),
-					bot.intake2 != null ? bot.intake2.getPower() : 0.0
+					"intake",
+					"power (%.2f)",
+					bot.intake.getPower()
 			);
 
 			telemetry.addData(
@@ -171,19 +165,15 @@ public class RaptorMainRunner extends ITeleOpRunner {
 			if (shooterEnabled) {
 				double realTargetVelo = shooterMaxVelo;
 
-				double maxError = Math.max(
-						Math.abs(bot.shooterLeft.getVelocity() - realTargetVelo),
-						Math.abs(bot.shooterRight.getVelocity() - realTargetVelo)
-				);
+				double error = Math.abs(bot.shooter.getVelocity() - realTargetVelo);
 
-				boolean canShoot = maxError <= 20;
+				boolean canShoot = error <= 20;
 
 				telemetry.addData(
 						"shooter",
-						"velo limit (%.2f) left velo (%.2f) right velo (%.2f) shot type (%s) %s",
+						"velo limit (%.2f) velo (%.2f) shot type (%s) %s",
 						shooterMaxVelo,
-						bot.shooterLeft.getVelocity(),
-						bot.shooterRight.getVelocity(),
+						bot.shooter.getVelocity(),
 						bot.getShooterVelocityPresetLabel(shooterMaxVelo),
 						canShoot ? "READY TO SHOOT" : ""
 				);

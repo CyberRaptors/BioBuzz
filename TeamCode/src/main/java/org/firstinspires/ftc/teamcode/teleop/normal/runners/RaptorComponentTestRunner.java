@@ -34,13 +34,12 @@ public class RaptorComponentTestRunner extends ITeleOpRunner {
         telemetry.update();
 
         // Shooter test
-        telemetry.addLine("Testing shooters...");
+        telemetry.addLine("Testing shooter...");
         telemetry.update();
         robot.driverControl.setShooterVelocity(robot.SHOOTER_VELO_FOR_CLOSE_SHOT);
         ElapsedTime timer = new ElapsedTime();
         while(opMode.opModeIsActive() && timer.seconds() < 5.0) {
-            telemetry.addData("Shooter Left Velo", robot.shooterLeft.getVelocity());
-            telemetry.addData("Shooter Right Velo", robot.shooterRight.getVelocity());
+            telemetry.addData("Shooter Velo", robot.shooter.getVelocity());
             telemetry.update();
             sleep(50);
         }

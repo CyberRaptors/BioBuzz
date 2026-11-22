@@ -4,20 +4,19 @@ import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.PoseVelocity2d;
 import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
-import com.qualcomm.robotcore.hardware.Servo;
+
 
 import org.firstinspires.ftc.teamcode.InteropFields;
 
 import lib8812.common.game.FieldConstants;
 import lib8812.common.game.GameConstants;
 import lib8812.common.robot.IMecanumRobot;
-import lib8812.common.robot.hardwarewrappers.BinaryClaw;
+
 import lib8812.common.robot.hardwarewrappers.SoftwareGangedMotors;
 import lib8812.common.rr.MecanumDrive;
 
@@ -69,20 +68,13 @@ public class RaptorRobot extends IMecanumRobot {
 	public final double SHOOTER_GATE_OPEN_POS = 0.0;
 	public final double SHOOTER_GATE_CLOSED_POS = 0.218;
 
-	public final double SHOOTER_RIGHT_P = 37;
-	public final double SHOOTER_RIGHT_I = 0;
-	public final double SHOOTER_RIGHT_D = -5;
-	public final double SHOOTER_RIGHT_F = 13.8;
-
-	public final double SHOOTER_LEFT_P = 37;
-	public final double SHOOTER_LEFT_I = 0;
-	public final double SHOOTER_LEFT_D = -5;
-	public final double SHOOTER_LEFT_F = 13.8;
+	public final double SHOOTER_P = 37;
+	public final double SHOOTER_I = 0;
+	public final double SHOOTER_D = -5;
+	public final double SHOOTER_F = 13.8;
 
 	public final double AUTO_SHOOT_ANG_VELO_OFFSET_MULTIPLIER = 0; // previously two; if the problem became worse then we need to increase this
 
-	public final double INTAKE_INIT_POS_1 = 0.0;
-	public final double INTAKE_INIT_POS_2 = 1.0;
 
 	public MecanumDrive drive;
 
@@ -90,11 +82,9 @@ public class RaptorRobot extends IMecanumRobot {
 	public DcMotorEx transfer;
 	public SoftwareGangedMotors intakeAndTransfer;
 
-	public DcMotorEx shooterLeft;
-	public DcMotorEx shooterRight;
+	public DcMotorEx shooter;
 	public Limelight3A limelight;
-	public BinaryClaw intakeInit;
-	public CRServo intake2;
+
 
 	public final boolean onBlueTeam;
 
@@ -108,22 +98,11 @@ public class RaptorRobot extends IMecanumRobot {
 			drive = new MecanumDrive(hardwareMap, new Pose2d(0, 0, 0));
 		}
 
-		intakeInit = new BinaryClaw(
-				hardwareMap.get(Servo.class, "intakeInit"),
-				INTAKE_INIT_POS_1,
-				INTAKE_INIT_POS_2
-		);
+		shooter.setDirection(DcMotorSimple.Direction.REVERSE);
 
-		shooterLeft.setDirection(DcMotorSimple.Direction.REVERSE);
-		if (intake2 != null) {
-			intake2.setDirection(DcMotorSimple.Direction.REVERSE);
-		}
+		shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-		shooterLeft.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-		shooterRight.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-
-		setShooterPIDFCoefficients(SHOOTER_LEFT_P, SHOOTER_LEFT_I, SHOOTER_LEFT_D, SHOOTER_LEFT_F, shooterLeft);
-		setShooterPIDFCoefficients(SHOOTER_RIGHT_P, SHOOTER_RIGHT_I, SHOOTER_RIGHT_D, SHOOTER_RIGHT_F, shooterRight);
+		setShooterPIDFCoefficients(SHOOTER_P, SHOOTER_I, SHOOTER_D, SHOOTER_F, shooter);
 
 		limelight.setPollRateHz(50);
 		limelight.start();
@@ -193,33 +172,19 @@ public class RaptorRobot extends IMecanumRobot {
 			useAndRelease(intake, () -> intake.setPower(power));
 		}
 
-		public void setIntake2Power(double power) {
-			if (intake2 != null) {
-				useAndRelease(intake2, () -> intake2.setPower(power));
-			}
-		}
+
 
 		public void setTransferVelocity(double velo) {
 			useAndRelease(transfer, () -> transfer.setVelocity(velo));
 		}
 
 		public void setShooterVelocity(double velo) {
-			if (use(shooterLeft, shooterRight)) {
-				shooterLeft.setVelocity(velo);
-				shooterRight.setVelocity(velo);
-
-				release(shooterLeft, shooterRight);
-			}
+			useAndRelease(shooter, () -> shooter.setVelocity(velo));
 		}
 
 		public void setShooterOff() {
-			if (use(shooterLeft, shooterRight)) {
-				// use setPower because setVelocity may cause the shooter to exhibit brake behavior, which draws more power (we want the shooter to coast to a stop)
-				shooterLeft.setPower(0);
-				shooterRight.setPower(0);
-
-				release(shooterLeft, shooterRight);
-			}
+			// use setPower because setVelocity may cause the shooter to exhibit brake behavior, which draws more power (we want the shooter to coast to a stop)
+			useAndRelease(shooter, () -> shooter.setPower(0));
 		}
 	}
 }
