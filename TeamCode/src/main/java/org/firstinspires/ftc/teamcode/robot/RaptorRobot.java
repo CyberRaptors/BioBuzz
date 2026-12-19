@@ -16,8 +16,6 @@ import org.firstinspires.ftc.teamcode.InteropFields;
 import lib8812.common.game.FieldConstants;
 import lib8812.common.game.GameConstants;
 import lib8812.common.robot.IMecanumRobot;
-
-import lib8812.common.robot.hardwarewrappers.SoftwareGangedMotors;
 import lib8812.common.rr.MecanumDrive;
 
 public class RaptorRobot extends IMecanumRobot {
@@ -40,12 +38,9 @@ public class RaptorRobot extends IMecanumRobot {
 	public final double RADIUS = 8; // 8.25;
 
 	final double SHOOTER_MOTOR_TICKS_PER_REV = 28;
-	final double TRANSFER_MOTOR_TICKS_PER_REV = 384.5;
 
 	public final int LIMELIGHT_APRILTAG_INDEX;
 	public final double AUTO_ALIGN_DEGREE_OFFSET;
-
-	public final double TRANSFER_MAX_VELOCITY = 2300;
 
 	public final double SHOOTER_VELO_FOR_CLOSE_SHOT = 1440;
 	public final double SHOOTER_VELO_FOR_MID_SHOT = 1500;
@@ -65,9 +60,6 @@ public class RaptorRobot extends IMecanumRobot {
 			SHOOTER_VELO_FOR_2040_SHOT
 	};
 
-	public final double SHOOTER_GATE_OPEN_POS = 0.0;
-	public final double SHOOTER_GATE_CLOSED_POS = 0.218;
-
 	public final double SHOOTER_P = 37;
 	public final double SHOOTER_I = 0;
 	public final double SHOOTER_D = -5;
@@ -78,11 +70,8 @@ public class RaptorRobot extends IMecanumRobot {
 
 	public MecanumDrive drive;
 
-	public DcMotor intake;
-	public DcMotorEx transfer;
-	public SoftwareGangedMotors intakeAndTransfer;
-
-	public DcMotorEx shooter;
+	public DcMotor intake; // single motor for intake and transfer
+	public DcMotorEx shooter; // single motor w/encoder for shooter
 	public Limelight3A limelight;
 
 
@@ -106,11 +95,6 @@ public class RaptorRobot extends IMecanumRobot {
 
 		limelight.setPollRateHz(50);
 		limelight.start();
-
-		transfer.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-		transfer.setDirection(DcMotorSimple.Direction.REVERSE);
-
-		intakeAndTransfer = new SoftwareGangedMotors(intake, transfer);
 	}
 
 	// calculates optimal shooter velocity from distance using linear regression
@@ -122,10 +106,11 @@ public class RaptorRobot extends IMecanumRobot {
 	}
 
 	public String getShooterVelocityPresetLabel(double velo) {
-		if (velo == SHOOTER_VELO_FOR_CLOSE_SHOT) return "close";
-		if (velo == SHOOTER_VELO_FOR_MID_SHOT) return "mid";
-		if (velo == SHOOTER_VELO_FOR_FAR_SHOT) return "far";
-		if (velo == SHOOTER_VELO_FOR_2040_SHOT) return "2040";
+		double absVelo = Math.abs(velo);
+		if (absVelo == SHOOTER_VELO_FOR_CLOSE_SHOT) return "close";
+		if (absVelo == SHOOTER_VELO_FOR_MID_SHOT) return "mid";
+		if (absVelo == SHOOTER_VELO_FOR_FAR_SHOT) return "far";
+		if (absVelo == SHOOTER_VELO_FOR_2040_SHOT) return "2040";
 
 		return "custom";
 	}
@@ -172,14 +157,16 @@ public class RaptorRobot extends IMecanumRobot {
 			useAndRelease(intake, () -> intake.setPower(power));
 		}
 
-
-
 		public void setTransferVelocity(double velo) {
-			useAndRelease(transfer, () -> transfer.setVelocity(velo));
+			setIntakePower(velo / 2300.0);
 		}
 
 		public void setShooterVelocity(double velo) {
 			useAndRelease(shooter, () -> shooter.setVelocity(velo));
+		}
+
+		public void setShooterPower(double power) {
+			useAndRelease(shooter, () -> shooter.setPower(power));
 		}
 
 		public void setShooterOff() {

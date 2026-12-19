@@ -11,17 +11,17 @@ DRIVER A
 	B - Globally cancel all macros
 
 DRIVER B
-	RIGHT TRIGGER - Run intake forwards
-	LEFT TRIGGER - Run intake in reverse
-	LEFT STICK (Y) - Run transfer forwards (+) and backwards (-)
-	RIGHT STICK (Y) - Run transfer forwards (+) and backwards (-)
+	RIGHT TRIGGER - Run intake/transfer forwards
+	LEFT TRIGGER - Run intake/transfer in reverse
 
 	DPAD UP - Increase shooter preset velocity
 	DPAD DOWN - Decrease shooter preset velocity
-	DPAD RIGHT - Increase shooter velocity (30 ticks/sec)
-	DPAD LEFT - Decrease shooter velocity (30 ticks/sec)
+	DPAD RIGHT - Increase shooter velocity (+30 ticks/sec)
+	DPAD LEFT - Decrease shooter velocity (-30 ticks/sec)
 
 	A - Enable/disable shooter
+	Y - Toggle shooter direction (Forward / Reverse)
+	X - Execute shooting sequence macro
 	B - Globally cancel all macros
  */
 
@@ -40,24 +40,26 @@ import lib8812.common.teleop.ITeleOpRunner;
 public class RaptorMainRunner extends ITeleOpRunner {
 	public RaptorMainRunner(boolean blueTeam) {
 		bot = new ActionableRaptorRobot(blueTeam);
-		shooterMaxVelo = bot.SHOOTER_VELO_FOR_MID_SHOT;
+		shooterTargetVelo = bot.SHOOTER_VELO_FOR_MID_SHOT;
 	}
 
 	final ActionableRaptorRobot bot;
 
 	boolean shooterEnabled = false;
+	boolean shooterReversed = false;
 	boolean verbose = false;
 
-	double shooterMaxVelo;
+	double shooterTargetVelo;
 
 	void toggleShooterEnabled() {
-		if (shooterMaxVelo < 0) {
-			shooterMaxVelo = bot.SHOOTER_VELO_FOR_MID_SHOT;
-		} else {
-			shooterEnabled = !shooterEnabled;
+		shooterEnabled = !shooterEnabled;
+		if (!shooterEnabled) {
+			bot.driverControl.setShooterOff();
 		}
+	}
 
-		bot.driverControl.setShooterOff();
+	void toggleShooterDirection() {
+		shooterReversed = !shooterReversed;
 	}
 
 	void runShooter() {
@@ -66,29 +68,32 @@ public class RaptorMainRunner extends ITeleOpRunner {
 			return;
 		}
 
-		bot.driverControl.setShooterVelocity(shooterMaxVelo);
+		double effectiveVelo = shooterReversed ? -shooterTargetVelo : shooterTargetVelo;
+		bot.driverControl.setShooterVelocity(effectiveVelo);
 	}
 
 	void incrementVeloPreset() {
+		double absVelo = Math.abs(shooterTargetVelo);
 		for (int i = 0; i < bot.SHOOTER_VELO_PRESETS.length - 1; i++) {
-			if (shooterMaxVelo <= bot.SHOOTER_VELO_PRESETS[i]) {
-				shooterMaxVelo = bot.SHOOTER_VELO_PRESETS[i + 1];
+			if (absVelo <= bot.SHOOTER_VELO_PRESETS[i]) {
+				shooterTargetVelo = bot.SHOOTER_VELO_PRESETS[i + 1];
 				return;
 			}
 		}
 
-		shooterMaxVelo = bot.SHOOTER_VELO_PRESETS[bot.SHOOTER_VELO_PRESETS.length - 1];
+		shooterTargetVelo = bot.SHOOTER_VELO_PRESETS[bot.SHOOTER_VELO_PRESETS.length - 1];
 	}
 
 	void decrementVeloPreset() {
+		double absVelo = Math.abs(shooterTargetVelo);
 		for (int i = bot.SHOOTER_VELO_PRESETS.length - 2; i >= 0; i--) {
-			if (shooterMaxVelo >= bot.SHOOTER_VELO_PRESETS[i + 1]) {
-				shooterMaxVelo = bot.SHOOTER_VELO_PRESETS[i];
+			if (absVelo >= bot.SHOOTER_VELO_PRESETS[i + 1]) {
+				shooterTargetVelo = bot.SHOOTER_VELO_PRESETS[i];
 				return;
 			}
 		}
 
-		shooterMaxVelo = bot.SHOOTER_VELO_PRESETS[0];
+		shooterTargetVelo = bot.SHOOTER_VELO_PRESETS[0];
 	}
 
 	@Override
@@ -109,11 +114,15 @@ public class RaptorMainRunner extends ITeleOpRunner {
 		keybinder.bind("dpad_down").of(gamepad2).to(this::decrementVeloPreset);
 
 		keybinder.bind("a").of(gamepad2).to(this::toggleShooterEnabled);
+		keybinder.bind("y").of(gamepad2).to(this::toggleShooterDirection);
 		keybinder.bind("b").of(gamepad2).to(cancelMacros);
-		keybinder.bind("x").of(gamepad2).to(() -> actions.scheduleAll(bot.shootThree(shooterMaxVelo)));
+		keybinder.bind("x").of(gamepad2).to(() -> {
+			double effectiveVelo = shooterReversed ? -shooterTargetVelo : shooterTargetVelo;
+			actions.scheduleAll(bot.shootThree(effectiveVelo));
+		});
 
-		keybinder.bind("dpad_left").of(gamepad2).to(() -> shooterMaxVelo = Math.max(0, shooterMaxVelo - 30));
-		keybinder.bind("dpad_right").of(gamepad2).to(() -> shooterMaxVelo += 30);
+		keybinder.bind("dpad_left").of(gamepad2).to(() -> shooterTargetVelo = Math.max(0, shooterTargetVelo - 30));
+		keybinder.bind("dpad_right").of(gamepad2).to(() -> shooterTargetVelo += 30);
 
 		while (opModeIsActive()) {
 			/* DRIVE CONTROL */
@@ -125,8 +134,8 @@ public class RaptorMainRunner extends ITeleOpRunner {
 
 			/* END DRIVE CONTROL */
 
+			/* INTAKE / TRANSFER MOTOR CONTROL (Reversible via triggers) */
 			bot.driverControl.setIntakePower(gamepad2.inner.right_trigger - gamepad2.inner.left_trigger);
-			bot.driverControl.setTransferVelocity((gamepad2.inner.right_stick_y + gamepad2.inner.left_stick_y) * bot.TRANSFER_MAX_VELOCITY);
 
 			runShooter();
 
@@ -149,40 +158,38 @@ public class RaptorMainRunner extends ITeleOpRunner {
 				telemetry.addData("angVel set", "%.2f", angVel);
 			}
 
+			double intakePower = bot.intake.getPower();
 			telemetry.addData(
-					"intake",
-					"power (%.2f)",
-					bot.intake.getPower()
+					"intake/transfer",
+					"power (%.2f) [%s]",
+					intakePower,
+					intakePower > 0 ? "FORWARD" : (intakePower < 0 ? "REVERSE" : "OFF")
 			);
 
-			telemetry.addData(
-					"transfer",
-					"velo (%.2f) velo frac (%.2f)",
-					bot.transfer.getVelocity(),
-					bot.transfer.getVelocity() / bot.TRANSFER_MAX_VELOCITY
-			);
+			double effectiveTargetVelo = shooterReversed ? -shooterTargetVelo : shooterTargetVelo;
+			double currentVelo = bot.shooter.getVelocity();
 
 			if (shooterEnabled) {
-				double realTargetVelo = shooterMaxVelo;
-
-				double error = Math.abs(bot.shooter.getVelocity() - realTargetVelo);
-
+				double error = Math.abs(currentVelo - effectiveTargetVelo);
 				boolean canShoot = error <= 20;
 
 				telemetry.addData(
 						"shooter",
-						"velo limit (%.2f) velo (%.2f) shot type (%s) %s",
-						shooterMaxVelo,
-						bot.shooter.getVelocity(),
-						bot.getShooterVelocityPresetLabel(shooterMaxVelo),
+						"target velo (%.2f) actual velo (%.2f) dir (%s) shot type (%s) %s",
+						effectiveTargetVelo,
+						currentVelo,
+						shooterReversed ? "REVERSE" : "FORWARD",
+						bot.getShooterVelocityPresetLabel(shooterTargetVelo),
 						canShoot ? "READY TO SHOOT" : ""
 				);
 			} else {
 				telemetry.addData(
 						"shooter",
-						"disabled, velo limit (%.2f) shot type (%s)",
-						shooterMaxVelo,
-						bot.getShooterVelocityPresetLabel(shooterMaxVelo)
+						"DISABLED | target velo (%.2f) actual velo (%.2f) dir (%s) shot type (%s)",
+						effectiveTargetVelo,
+						currentVelo,
+						shooterReversed ? "REVERSE" : "FORWARD",
+						bot.getShooterVelocityPresetLabel(shooterTargetVelo)
 				);
 			}
 

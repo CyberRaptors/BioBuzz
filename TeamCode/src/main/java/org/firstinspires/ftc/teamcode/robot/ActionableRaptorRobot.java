@@ -44,17 +44,11 @@ public class ActionableRaptorRobot extends RaptorRobot {
 	}
 
 	public Action setTransferPower(double power) {
-		return new LockedUsageAction(
-				new InstantAction(() -> transfer.setPower(power)),
-				transfer
-		);
+		return setIntakePower(power);
 	}
 
 	public Action setIntakeAndTransferPower(double power) {
-		return new SequentialAction(
-				setIntakePower(power),
-				setTransferPower(power)
-		);
+		return setIntakePower(power);
 	}
 
 	public Action startShootersAsync(double velo) {
@@ -107,17 +101,11 @@ public class ActionableRaptorRobot extends RaptorRobot {
 		return new LockedUsageAction(
 				new SequentialAction(
 						new MotorSetVelocityAction(shooter, velo, 40),
-						new InstantAction(() -> {
-							intake.setPower(1);
-							transfer.setPower(1);
-						}),
+						new InstantAction(() -> intake.setPower(1)),
 						new SleepAction(dt),
-						new InstantAction(() -> {
-							intake.setPower(0);
-							transfer.setPower(0);
-						})
+						new InstantAction(() -> intake.setPower(0))
 				),
-				intake, transfer, shooter
+				intake, shooter
 		);
 	}
 
